@@ -228,14 +228,50 @@ algo = MOEADLNA(
 
 ## Results
 
+### DTLZ2 — Regular Pareto Front (Sphere)
+
 ![DTLZ2 Pareto Front](docs/images/DTLZ2_pareto.png)
-*MOEA/D-LNA on DTLZ2 (3 objectives)*
+
+| Parameter | Value |
+|---|---|
+| Objectives | 3 |
+| Variables | 10 |
+| Population (N) | 120 |
+| Generations (T_max) | 300 |
+| t_on / t_off | 50 / 200 |
+| δ / nr / T | 0.9 / 2 / 12 |
+| c / φ / δ_r / δ_c | 2 / 0.07 / 0.6 / 0.6 |
+| Total Evaluations | 36,000 |
+
+### DTLZ7 — Disconnected Pareto Front (2^(m-1) Islands)
 
 ![DTLZ7 Pareto Front](docs/images/DTLZ7_pareto.png)
-*MOEA/D-LNA on DTLZ7 (3 objectives, disconnected PF)*
+
+| Parameter | Value |
+|---|---|
+| Objectives | 3 |
+| Variables | 10 |
+| Population (N) | 100 |
+| Generations (T_max) | 100 |
+| t_on / t_off | 30 / 90 |
+| δ / nr / T | 0.9 / 2 / 3 |
+| c / φ / δ_r / δ_c | 2 / 0.07 / 0.6 / 0.6 |
+| Total Evaluations | 10,000 |
+
+### IDTLZ2 — Inverted Pareto Front
 
 ![IDTLZ2 Pareto Front](docs/images/IDTLZ2_pareto.png)
-*MOEA/D-LNA on IDTLZ2 (3 objectives, inverted PF)*
+
+| Parameter | Value |
+|---|---|
+| Objectives | 3 |
+| Variables | 10 |
+| Population (N) | 120 |
+| Generations (T_max) | 300 |
+| t_on / t_off | 50 / 200 |
+| δ / nr / T | 0.9 / 2 / 12 |
+| c / φ / δ_r / δ_c | 2 / 0.07 / 0.6 / 0.6 |
+| Total Evaluations | 36,000 |
 
 ## Reference
 

@@ -35,11 +35,9 @@ def dtlz2(x: np.ndarray, n_obj: int = 3) -> np.ndarray:
         prod = 1.0
         for j in range(n_obj - i - 1):
             prod *= np.cos(x[:, j] * np.pi / 2) if x.ndim > 1 else np.cos(x[j] * np.pi / 2)
-        if i > 0:
-            prod *= (1 + g)
-            if i < n_obj - 1:
-                prod *= np.sin(x[:, n_obj - i - 1] * np.pi / 2) if x.ndim > 1 else 1
-        f[:, i] = prod
+        if i < n_obj - 1:
+            prod *= np.sin(x[:, n_obj - i - 1] * np.pi / 2) if x.ndim > 1 else np.sin(x[n_obj - i - 1] * np.pi / 2)
+        f[:, i] = prod * (1 + g)
     return f
 
 
