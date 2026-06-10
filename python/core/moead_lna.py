@@ -38,6 +38,10 @@ class MOEADLNA:
         delta: float = 0.9,
         nr: int = 2,
         T: Optional[int] = None,
+        c: int = 2,
+        phi: float = 0.07,
+        delta_r: float = 0.6,
+        delta_c: float = 0.6,
         crossover_eta: float = 20.0,
         mutation_eta: float = 20.0,
         crossover_prob: float = 1.0,
@@ -55,6 +59,10 @@ class MOEADLNA:
         self.delta = delta
         self.nr = nr
         self.T = T if T is not None else max(2, n_pop // 10)
+        self.c = c
+        self.phi = phi
+        self.delta_r = delta_r
+        self.delta_c = delta_c
         self.crossover_eta = crossover_eta
         self.mutation_eta = mutation_eta
         self.crossover_prob = crossover_prob
@@ -227,7 +235,8 @@ class MOEADLNA:
             promising_idx = np.argsort(-min_angles_arch)[:len(empty_idx)]
 
         n_remove = min(len(empty_idx), N // 4)
-        n_add = min(n_remove, len(promising_idx))
+        n_remove = max(1, int(n_remove * self.delta_c))
+        n_add = min(n_remove * self.c, len(promising_idx))
 
         remove_idx = empty_idx[:n_remove]
         remaining = np.delete(np.arange(N), remove_idx)
@@ -235,7 +244,8 @@ class MOEADLNA:
         new_weights = []
         for idx in promising_idx[:n_add]:
             w_new = cone_weight_generator(
-                archive_objs[idx], Z, Znad, M, self.rng
+                archive_objs[idx], Z, Znad, M, self.rng,
+                cone_angle=self.phi
             )
             new_weights.append(w_new)
 
@@ -247,11 +257,14 @@ class MOEADLNA:
         if W_new.shape[0] < N:
             extra = W_new.copy()
             while W_new.shape[0] < N:
-                j = self.rng.integers(len(extra))
-                w_pert = extra[j] * self.rng.uniform(0.9, 1.1, M)
-                w_pert /= np.sum(w_pert)
-                w_pert = np.maximum(w_pert, 1e-6)
-                w_pert /= np.sum(w_pert)
+                if self.rng.random() < self.delta_r:
+                    j = self.rng.integers(len(extra))
+                    w_pert = extra[j] * self.rng.uniform(0.9, 1.1, M)
+                    w_pert /= np.sum(w_pert)
+                    w_pert = np.maximum(w_pert, 1e-6)
+                    w_pert /= np.sum(w_pert)
+                else:
+                    w_pert = self.rng.dirichlet(np.ones(M))
                 W_new = np.vstack([W_new, w_pert.reshape(1, -1)])
             W_new = W_new[:N]
         elif W_new.shape[0] > N:
