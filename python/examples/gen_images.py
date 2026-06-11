@@ -1,18 +1,23 @@
-"""Generate all result images for the README."""
+"""Generate all result images for the README: MOEA/D-LNA vs MOEA/D Original."""
 import numpy as np
-import sys, os
+import sys, os, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from core.moead_lna import MOEADLNA
+from core.moead_original import MOEADOriginal
 from problems.dtlz import dtlz2, dtlz7, idtlz2
-from plots.visualization import plot_pareto_front, plot_convergence
+from plots.visualization import (
+    plot_pareto_front, plot_convergence,
+    plot_comparison, plot_comparison_convergence,
+)
 from metrics.quality import inverted_generational_distance
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "images")
 os.makedirs(OUT, exist_ok=True)
 
-def gen_pf(name, n_obj, n_points=1000):
+
+def gen_pf(name, n_obj, n_points=1500):
     rng = np.random.default_rng(42)
     if name == "DTLZ2":
         pf = rng.dirichlet(np.ones(n_obj), n_points)
@@ -32,50 +37,148 @@ def gen_pf(name, n_obj, n_points=1000):
     return None
 
 
-def run_one(name, fn, n_obj, n_var, n_pop, n_gen, t_on, t_off, T, c, phi, delta_r, delta_c):
-    algo = MOEADLNA(
-        n_obj=n_obj, n_pop=n_pop, n_gen=n_gen,
-        t_on=t_on, t_off=t_off, delta=0.9, nr=2,
-        T=T, c=c, phi=phi, delta_r=delta_r, delta_c=delta_c,
-        seed=42, verbose=False,
-    )
+def run_algo(AlgoClass, kwargs, fn, n_obj, n_var, pf):
+    algo = AlgoClass(**kwargs)
     problem = lambda x, _n=n_obj, _f=fn: _f(x, _n)
-    pf = gen_pf(name, n_obj)
+    t0 = time.time()
     result = algo.solve(problem=problem, n_var=n_var,
                         lower=np.zeros(n_var), upper=np.ones(n_var), pf_true=pf)
+    elapsed = time.time() - t0
     igd = inverted_generational_distance(np.array(result["archive"]), pf)
-    print(f"  {name}: Archive={len(result['archive'])} | IGD={igd:.6f}")
-    return result, pf
+    return result, igd, elapsed
 
 
-# DTLZ2 — 3 obj, 300 gen, standard params
-print("=== DTLZ2 ===")
-res2, pf2 = run_one("DTLZ2", dtlz2, 3, 10, 120, 300, 50, 200, 12, 2, 0.07, 0.6, 0.6)
-plot_pareto_front(np.array(res2["archive"]), pf_true=pf2,
-                  title="MOEA/D-LNA on DTLZ2",
-                  save_path=os.path.join(OUT, "DTLZ2_pareto.png"))
-if res2["history"].get("igd"):
-    plot_convergence(res2["history"], title="Convergence on DTLZ2",
-                     save_path=os.path.join(OUT, "DTLZ2_convergence.png"))
+# ============================================================
+# DTLZ2 — 3 obj, N=200, 300 gen (60k FE)
+# ============================================================
+print("=" * 50)
+print("DTLZ2 (3 objectives, 60,000 FE)")
+print("=" * 50)
+pf2 = gen_pf("DTLZ2", 3)
+n_obj, n_var, n_pop, n_gen = 3, 10, 200, 300
 
-# DTLZ7 — 3 obj, 100 gen (10k FE), recommended LNA params
-print("=== DTLZ7 ===")
-res7, pf7 = run_one("DTLZ7", dtlz7, 3, 10, 100, 100, 30, 90, 3, 2, 0.07, 0.6, 0.6)
-plot_pareto_front(np.array(res7["archive"]), pf_true=pf7,
-                  title="MOEA/D-LNA on DTLZ7",
-                  save_path=os.path.join(OUT, "DTLZ7_pareto.png"))
-if res7["history"].get("igd"):
-    plot_convergence(res7["history"], title="Convergence on DTLZ7",
-                     save_path=os.path.join(OUT, "DTLZ7_convergence.png"))
+res_lna2, igd_lna2, t_lna2 = run_algo(
+    MOEADLNA,
+    dict(n_obj=n_obj, n_pop=n_pop, n_gen=n_gen, t_on=50, t_off=200,
+         delta=0.9, nr=2, T=20, c=2, phi=0.07, delta_r=0.6, delta_c=0.6,
+         seed=42, verbose=False),
+    dtlz2, n_obj, n_var, pf2,
+)
+res_orig2, igd_orig2, t_orig2 = run_algo(
+    MOEADOriginal,
+    dict(n_obj=n_obj, n_pop=n_pop, n_gen=n_gen, delta=0.9, nr=2, T=20,
+         seed=42, verbose=False),
+    dtlz2, n_obj, n_var, pf2,
+)
 
-# IDTLZ2 — 3 obj, 300 gen, standard params
-print("=== IDTLZ2 ===")
-res_i2, pf_i2 = run_one("IDTLZ2", idtlz2, 3, 10, 120, 300, 50, 200, 12, 2, 0.07, 0.6, 0.6)
-plot_pareto_front(np.array(res_i2["archive"]), pf_true=pf_i2,
-                  title="MOEA/D-LNA on IDTLZ2",
-                  save_path=os.path.join(OUT, "IDTLZ2_pareto.png"))
-if res_i2["history"].get("igd"):
-    plot_convergence(res_i2["history"], title="Convergence on IDTLZ2",
-                     save_path=os.path.join(OUT, "IDTLZ2_convergence.png"))
+print(f"  MOEA/D-LNA:    IGD={igd_lna2:.6f} | Archive={len(res_lna2['archive'])} | Time={t_lna2:.1f}s")
+print(f"  MOEA/D Original: IGD={igd_orig2:.6f} | Archive={len(res_orig2['archive'])} | Time={t_orig2:.1f}s")
 
-print("\nAll images generated in:", OUT)
+plot_pareto_front(np.array(res_lna2["archive"]), pf_true=pf2,
+                  title="MOEA/D-LNA on DTLZ2", label="MOEA/D-LNA",
+                  save_path=os.path.join(OUT, "DTLZ2_pareto_lna.png"))
+plot_pareto_front(np.array(res_orig2["archive"]), pf_true=pf2,
+                  title="MOEA/D Original on DTLZ2", label="MOEA/D Original",
+                  save_path=os.path.join(OUT, "DTLZ2_pareto_original.png"))
+plot_comparison(np.array(res_lna2["archive"]), np.array(res_orig2["archive"]),
+                pf_true=pf2, problem_name="DTLZ2",
+                save_path=os.path.join(OUT, "DTLZ2_comparison.png"))
+plot_comparison_convergence(res_lna2["history"], res_orig2["history"],
+                           problem_name="DTLZ2",
+                           save_path=os.path.join(OUT, "DTLZ2_convergence.png"))
+
+# ============================================================
+# DTLZ7 — 3 obj, N=200, 200 gen (40k FE)
+# ============================================================
+print("\n" + "=" * 50)
+print("DTLZ7 (3 objectives, 40,000 FE)")
+print("=" * 50)
+pf7 = gen_pf("DTLZ7", 3)
+n_obj, n_var, n_pop, n_gen = 3, 10, 200, 200
+
+res_lna7, igd_lna7, t_lna7 = run_algo(
+    MOEADLNA,
+    dict(n_obj=n_obj, n_pop=n_pop, n_gen=n_gen, t_on=30, t_off=180,
+         delta=0.9, nr=2, T=5, c=2, phi=0.07, delta_r=0.6, delta_c=0.6,
+         seed=42, verbose=False),
+    dtlz7, n_obj, n_var, pf7,
+)
+res_orig7, igd_orig7, t_orig7 = run_algo(
+    MOEADOriginal,
+    dict(n_obj=n_obj, n_pop=n_pop, n_gen=n_gen, delta=0.9, nr=2, T=20,
+         seed=42, verbose=False),
+    dtlz7, n_obj, n_var, pf7,
+)
+
+print(f"  MOEA/D-LNA:    IGD={igd_lna7:.6f} | Archive={len(res_lna7['archive'])} | Time={t_lna7:.1f}s")
+print(f"  MOEA/D Original: IGD={igd_orig7:.6f} | Archive={len(res_orig7['archive'])} | Time={t_orig7:.1f}s")
+
+plot_pareto_front(np.array(res_lna7["archive"]), pf_true=pf7,
+                  title="MOEA/D-LNA on DTLZ7", label="MOEA/D-LNA",
+                  save_path=os.path.join(OUT, "DTLZ7_pareto_lna.png"))
+plot_pareto_front(np.array(res_orig7["archive"]), pf_true=pf7,
+                  title="MOEA/D Original on DTLZ7", label="MOEA/D Original",
+                  save_path=os.path.join(OUT, "DTLZ7_pareto_original.png"))
+plot_comparison(np.array(res_lna7["archive"]), np.array(res_orig7["archive"]),
+                pf_true=pf7, problem_name="DTLZ7",
+                save_path=os.path.join(OUT, "DTLZ7_comparison.png"))
+plot_comparison_convergence(res_lna7["history"], res_orig7["history"],
+                           problem_name="DTLZ7",
+                           save_path=os.path.join(OUT, "DTLZ7_convergence.png"))
+
+# ============================================================
+# IDTLZ2 — 3 obj, N=200, 300 gen (60k FE)
+# ============================================================
+print("\n" + "=" * 50)
+print("IDTLZ2 (3 objectives, 60,000 FE)")
+print("=" * 50)
+pf_i2 = gen_pf("IDTLZ2", 3)
+n_obj, n_var, n_pop, n_gen = 3, 10, 200, 300
+
+res_lna_i2, igd_lna_i2, t_lna_i2 = run_algo(
+    MOEADLNA,
+    dict(n_obj=n_obj, n_pop=n_pop, n_gen=n_gen, t_on=50, t_off=200,
+         delta=0.9, nr=2, T=20, c=2, phi=0.07, delta_r=0.6, delta_c=0.6,
+         seed=42, verbose=False),
+    idtlz2, n_obj, n_var, pf_i2,
+)
+res_orig_i2, igd_orig_i2, t_orig_i2 = run_algo(
+    MOEADOriginal,
+    dict(n_obj=n_obj, n_pop=n_pop, n_gen=n_gen, delta=0.9, nr=2, T=20,
+         seed=42, verbose=False),
+    idtlz2, n_obj, n_var, pf_i2,
+)
+
+print(f"  MOEA/D-LNA:    IGD={igd_lna_i2:.6f} | Archive={len(res_lna_i2['archive'])} | Time={t_lna_i2:.1f}s")
+print(f"  MOEA/D Original: IGD={igd_orig_i2:.6f} | Archive={len(res_orig_i2['archive'])} | Time={t_orig_i2:.1f}s")
+
+plot_pareto_front(np.array(res_lna_i2["archive"]), pf_true=pf_i2,
+                  title="MOEA/D-LNA on IDTLZ2", label="MOEA/D-LNA",
+                  save_path=os.path.join(OUT, "IDTLZ2_pareto_lna.png"))
+plot_pareto_front(np.array(res_orig_i2["archive"]), pf_true=pf_i2,
+                  title="MOEA/D Original on IDTLZ2", label="MOEA/D Original",
+                  save_path=os.path.join(OUT, "IDTLZ2_pareto_original.png"))
+plot_comparison(np.array(res_lna_i2["archive"]), np.array(res_orig_i2["archive"]),
+                pf_true=pf_i2, problem_name="IDTLZ2",
+                save_path=os.path.join(OUT, "IDTLZ2_comparison.png"))
+plot_comparison_convergence(res_lna_i2["history"], res_orig_i2["history"],
+                           problem_name="IDTLZ2",
+                           save_path=os.path.join(OUT, "IDTLZ2_convergence.png"))
+
+# ============================================================
+# Summary
+# ============================================================
+print("\n" + "=" * 50)
+print("SUMMARY")
+print("=" * 50)
+print(f"{'Problem':<10} {'LNA IGD':<15} {'Original IGD':<15} {'Winner':<15}")
+print("-" * 55)
+for name, igd_l, igd_o in [
+    ("DTLZ2", igd_lna2, igd_orig2),
+    ("DTLZ7", igd_lna7, igd_orig7),
+    ("IDTLZ2", igd_lna_i2, igd_orig_i2),
+]:
+    winner = "LNA" if igd_l < igd_o else "Original"
+    print(f"{name:<10} {igd_l:<15.6f} {igd_o:<15.6f} {winner:<15}")
+
+print(f"\nAll images saved to: {OUT}")

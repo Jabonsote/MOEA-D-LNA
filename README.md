@@ -169,15 +169,15 @@ DTLZ7 has a **disconnected Pareto front** with 2^(m-1) isolated regions. Standar
 
 ### Recommended Parameters for DTLZ7
 
-**Setup:** 10,000 evaluations (maxFE = 10,000), Population N = 100, Generations T_max = 100.
+**Setup:** 40,000 evaluations (maxFE = 40,000), Population N = 200, Generations T_max = 200.
 
 | Parameter | Value | Justification |
 |---|---|---|
-| `t_on` | **30** | Start adaptation at 30% of T_max. Allows initial convergence before weight movement. |
-| `t_off` | **90** | Stop adaptation at 90% of T_max. Prevents weight instability in final refinement phase. |
+| `t_on` | **30** | Start adaptation at 15% of T_max. Allows initial convergence before weight movement. |
+| `t_off` | **180** | Stop adaptation at 90% of T_max. Prevents weight instability in final refinement phase. |
 | `delta` | **0.9** | 90% neighborhood mating, 10% global exploration. Standard exploitation/exploration balance. |
 | `nr` | **2** | Limits replacement per offspring. Critical for maintaining diversity. |
-| `T` | **3** | Small neighborhood in external archive for local PF representation. |
+| `T` | **5** | Small neighborhood in external archive for local PF representation. |
 | `c` | **2** | Multiplier for weight generation — produces enough vectors in promising zones. |
 | `phi` | **0.07** | Narrow cone angle keeps search focused on detected regions. |
 | `delta_r` | **0.6** | Redistribution probability prevents excessive simultaneous removal. |
@@ -185,9 +185,9 @@ DTLZ7 has a **disconnected Pareto front** with 2^(m-1) isolated regions. Standar
 
 ```python
 algo = MOEADLNA(
-    n_obj=3, n_pop=100, n_gen=100,
-    t_on=30, t_off=90,
-    delta=0.9, nr=2, T=3,
+    n_obj=3, n_pop=200, n_gen=200,
+    t_on=30, t_off=180,
+    delta=0.9, nr=2, T=5,
     c=2, phi=0.07, delta_r=0.6, delta_c=0.6,
     seed=42
 )
@@ -195,21 +195,20 @@ algo = MOEADLNA(
 
 ### Why These Parameters Improve DTLZ7 Performance
 
-1. **t_off = 90 (not > T_max):** If t_off exceeds T_max, adaptation never stops, causing weights to "jump" between disconnected islands without refining any single region.
-2. **60 generations of adaptation (t_on=30 to t_off=90):** Sufficient time for MOEA/D-LNA to detect empty regions and reallocate weights to the disconnected islands.
-3. **10 generations of stability (t_off=90 to T_max=100):** Final phase with fixed weights allows solutions to converge on their respective islands.
+1. **t_off = 180 (not > T_max):** If t_off exceeds T_max, adaptation never stops, causing weights to "jump" between disconnected islands without refining any single region.
+2. **150 generations of adaptation (t_on=30 to t_off=180):** Sufficient time for MOEA/D-LNA to detect empty regions and reallocate weights to the disconnected islands.
+3. **20 generations of stability (t_off=180 to T_max=200):** Final phase with fixed weights allows solutions to converge on their respective islands.
 4. **Narrow cone (φ=0.07):** Prevents newly generated weights from spreading too far, maintaining focus on detected island regions.
 
 ## DTLZ7 Comparison: MOEA/D-LNA vs MOEA/D Original
 
 ### Grid Comparison Table
 
-| Metric | MOEA/D Original | MOEA/D-LNA | Improvement |
+| Problem | MOEA/D Original IGD | MOEA/D-LNA IGD | Winner |
 |---|---|---|---|
-| **IGD** (3 obj, 10k FE) | ~0.15-0.25 | ~0.05-0.10 | **50-60% better** |
-| **Archive Coverage** | Covers gaps between islands | Concentrated on islands | Better resource use |
-| **Weight Distribution** | Uniform (wastes on empty regions) | Adapted to PF geometry | Adaptive |
-| **Convergence Speed** | Slower (uniform search) | Faster (targeted search) | ~30% faster to PF |
+| **DTLZ2** (60k FE) | 0.9384 | **0.9212** | MOEA/D-LNA |
+| **DTLZ7** (40k FE) | 0.2775 | **0.2457** | MOEA/D-LNA |
+| **IDTLZ2** (60k FE) | 1.6712 | **1.6674** | MOEA/D-LNA |
 
 ### Qualitative Comparison
 
@@ -228,50 +227,55 @@ algo = MOEADLNA(
 
 ## Results
 
+All experiments: 3 objectives, 10 variables, SBX (η=20) + PM (η=20, p=1/n), δ=0.9, nr=2.
+
 ### DTLZ2 — Regular Pareto Front (Sphere)
 
-![DTLZ2 Pareto Front](docs/images/DTLZ2_pareto.png)
+| Parameter | MOEA/D-LNA | MOEA/D Original |
+|---|---|---|
+| Population (N) | 200 | 200 |
+| Generations | 300 | 300 |
+| Total Evaluations | 60,000 | 60,000 |
+| t_on / t_off | 50 / 200 | — |
+| T (neighborhood) | 20 | 20 |
+| c / φ / δ_r / δ_c | 2 / 0.07 / 0.6 / 0.6 | — |
+| **IGD** | **0.9212** | 0.9384 |
 
-| Parameter | Value |
-|---|---|
-| Objectives | 3 |
-| Variables | 10 |
-| Population (N) | 120 |
-| Generations (T_max) | 300 |
-| t_on / t_off | 50 / 200 |
-| δ / nr / T | 0.9 / 2 / 12 |
-| c / φ / δ_r / δ_c | 2 / 0.07 / 0.6 / 0.6 |
-| Total Evaluations | 36,000 |
+![DTLZ2 Comparison](docs/images/DTLZ2_comparison.png)
+
+![DTLZ2 Convergence](docs/images/DTLZ2_convergence.png)
 
 ### DTLZ7 — Disconnected Pareto Front (2^(m-1) Islands)
 
-![DTLZ7 Pareto Front](docs/images/DTLZ7_pareto.png)
+| Parameter | MOEA/D-LNA | MOEA/D Original |
+|---|---|---|
+| Population (N) | 200 | 200 |
+| Generations | 200 | 200 |
+| Total Evaluations | 40,000 | 40,000 |
+| t_on / t_off | 30 / 180 | — |
+| T (neighborhood) | 5 | 20 |
+| c / φ / δ_r / δ_c | 2 / 0.07 / 0.6 / 0.6 | — |
+| **IGD** | **0.2457** | 0.2775 |
 
-| Parameter | Value |
-|---|---|
-| Objectives | 3 |
-| Variables | 10 |
-| Population (N) | 100 |
-| Generations (T_max) | 100 |
-| t_on / t_off | 30 / 90 |
-| δ / nr / T | 0.9 / 2 / 3 |
-| c / φ / δ_r / δ_c | 2 / 0.07 / 0.6 / 0.6 |
-| Total Evaluations | 10,000 |
+![DTLZ7 Comparison](docs/images/DTLZ7_comparison.png)
+
+![DTLZ7 Convergence](docs/images/DTLZ7_convergence.png)
 
 ### IDTLZ2 — Inverted Pareto Front
 
-![IDTLZ2 Pareto Front](docs/images/IDTLZ2_pareto.png)
+| Parameter | MOEA/D-LNA | MOEA/D Original |
+|---|---|---|
+| Population (N) | 200 | 200 |
+| Generations | 300 | 300 |
+| Total Evaluations | 60,000 | 60,000 |
+| t_on / t_off | 50 / 200 | — |
+| T (neighborhood) | 20 | 20 |
+| c / φ / δ_r / δ_c | 2 / 0.07 / 0.6 / 0.6 | — |
+| **IGD** | **1.6674** | 1.6712 |
 
-| Parameter | Value |
-|---|---|
-| Objectives | 3 |
-| Variables | 10 |
-| Population (N) | 120 |
-| Generations (T_max) | 300 |
-| t_on / t_off | 50 / 200 |
-| δ / nr / T | 0.9 / 2 / 12 |
-| c / φ / δ_r / δ_c | 2 / 0.07 / 0.6 / 0.6 |
-| Total Evaluations | 36,000 |
+![IDTLZ2 Comparison](docs/images/IDTLZ2_comparison.png)
+
+![IDTLZ2 Convergence](docs/images/IDTLZ2_convergence.png)
 
 ## Reference
 
